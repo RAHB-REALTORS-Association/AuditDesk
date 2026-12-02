@@ -25,6 +25,7 @@ from .brokerage_report import PERIODS, brokerage_statistics
 from .config import development_config, load_config, validate_web_config
 from .database import SCHEMA_VERSION, connect, init_db
 from .job import deliver_audit
+from .listing_deletion import delete_listing
 from .refresh import refresh_audits
 from .eligibility import rules_from_form, save_rules
 from .office_calendar import save_calendar
@@ -279,6 +280,19 @@ def create_app(config=None, verifier=None):
     def remove_user(user_id):
         delete_user(config, user_id, request.form.get('version',''))
         return done('users', 'Person deleted. Their audits are now unassigned.')
+
+    @app.route('/listings/<int:listing_id>/delete', methods=['GET', 'POST'])
+    @require('listings.delete')
+    def remove_listing(listing_id):
+        if request.method == 'GET':
+            return web.render(config, 'delete_listing', listing_id=listing_id)
+        try:
+            number = delete_listing(config, listing_id, request.form.get('mls_number', ''))
+        except LookupError as error:
+            abort(404, str(error))
+        except ValueError as error:
+            return web.render(config, 'delete_listing', listing_id=listing_id, error=str(error)), 400
+        return done('listings', f'MLS {number} was deleted from AuditDesk.')
 
     @app.post('/assignment/<int:item_id>/self')
     @require('audits.assign_self')

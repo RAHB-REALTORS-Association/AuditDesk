@@ -226,12 +226,15 @@ def run_job(config, client=None, rng=random, now=None, sender=None, only_if_need
                 rules = read_rules(db)
                 fresh = []
                 for listing in fetched:
+                    source_id = str(listing["listing_id"])
+                    if db.execute("SELECT 1 FROM deleted_listings WHERE bridge_listing_id=?", (source_id,)).fetchone():
+                        continue
                     if not is_eligible_listing(listing, rules):
                         continue
                     if not is_eligible_listing(listing, rules, require_class=True):
                         raise ResoError('MLS did not return a membership class for a Cornerstone agent. Intake was not saved; verify the Member field map and retry after correcting the data.')
                     values = {
-                        "bridge_listing_id": str(listing["listing_id"]),
+                        "bridge_listing_id": source_id,
                         "mls_number": listing["mls_number"],
                         "status": listing["status"],
                         "entry_timestamp": listing["entry_timestamp"],
@@ -254,7 +257,10 @@ def run_job(config, client=None, rng=random, now=None, sender=None, only_if_need
                         "agent_membership_class": listing.get("agent_membership_class"),
                     }
                     placeholders = ",".join("?" for _ in LISTING_COLUMNS)
-                    cursor = db.execute(f"INSERT OR IGNORE INTO listings({','.join(LISTING_COLUMNS)}) VALUES({placeholders})", tuple(values[key] for key in LISTING_COLUMNS))
+                    cursor = db.execute(f"""INSERT OR IGNORE INTO listings(id,{','.join(LISTING_COLUMNS)})
+                        VALUES(max(coalesce((SELECT max(id) FROM listings),0),
+                                   coalesce((SELECT max(listing_id) FROM deleted_listings),0))+1,{placeholders})""",
+                        tuple(values[key] for key in LISTING_COLUMNS))
                     if cursor.rowcount:
                         values["id"] = cursor.lastrowid
                         fresh.append(values)
@@ -274,8 +280,9 @@ def run_job(config, client=None, rng=random, now=None, sender=None, only_if_need
                         intended_cc = [address for address in (listing.get("brokerage_email"), listing.get("agent_email")) if address]
                         actual = [config.admin_email] if config.test_mode and config.admin_email else intended_to + intended_cc
                         status, error = "email_failed", str(exc)
-                    cursor = db.execute("""INSERT INTO audits(listing_id,selected_at,brokerage_id,brokerage_name,broker_id,broker_name,agent_name,intended_to,intended_cc,actual_recipients,test_mode,email_status,selection_metadata,last_error)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                    cursor = db.execute("""INSERT INTO audits(id,listing_id,selected_at,brokerage_id,brokerage_name,broker_id,broker_name,agent_name,intended_to,intended_cc,actual_recipients,test_mode,email_status,selection_metadata,last_error)
+                        VALUES(max(coalesce((SELECT max(id) FROM audits),0),
+                                   coalesce((SELECT max(audit_id) FROM deleted_listings),0))+1,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
                         listing["id"], now.isoformat(timespec="seconds"), listing["brokerage_id"], listing["brokerage_name"],
                         listing["broker_id"], listing["broker_name"], listing["agent_name"], json.dumps(intended_to),
                         json.dumps(intended_cc), json.dumps(actual), int(config.test_mode), status, json.dumps(metadata), error,
@@ -293,8 +300,8 @@ def run_job(config, client=None, rng=random, now=None, sender=None, only_if_need
             for audit_id in audit_ids:
                 if not deliver_audit(config, audit_id, sender=sender, now=delivery_now):
                     with connect(config.database_path) as db:
-                        state = db.execute("SELECT email_status FROM audits WHERE id=?", (audit_id,)).fetchone()[0]
-                    if state != "email_pending":
+                        state = db.execute("SELECT email_status FROM audits WHERE id=?", (audit_id,)).fetchone()
+                    if state and state["email_status"] != "email_pending":
                         failed_deliveries += 1
             if failed_deliveries:
                 with connect(config.database_path) as db:
