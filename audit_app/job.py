@@ -89,6 +89,8 @@ def deliver_audit(config, audit_id, retry=False, sender=None, now=None):
         if not db.in_transaction:
             db.execute("BEGIN IMMEDIATE")
         audit = db.execute("SELECT * FROM audits WHERE id=?", (audit_id,)).fetchone()
+        if audit and audit["cancelled_at"]:
+            return False
         if audit:
             board = db.execute('SELECT originating_system_name,agent_mls_id,agent_membership_class FROM listings WHERE id=?', (audit['listing_id'],)).fetchone()
             reason = eligibility_reason(board, read_rules(db), require_class=True) if board else 'Listing no longer exists'
@@ -171,7 +173,7 @@ def drain_pending_requests(config, now=None, sender=None):
     with connect(config.database_path) as db:
         if not can_send_request(moment, config.timezone, read_calendar(config, db), read_policy(config, db)):
             return
-        ids = [row[0] for row in db.execute("SELECT id FROM audits WHERE email_status='email_pending' AND outcome IS NULL ORDER BY selected_at,id")]
+        ids = [row[0] for row in db.execute("SELECT id FROM audits WHERE email_status='email_pending' AND outcome IS NULL AND cancelled_at IS NULL ORDER BY selected_at,id")]
     for audit_id in ids:
         deliver_audit(config, audit_id, sender=sender, now=now)
 
@@ -295,7 +297,7 @@ def run_job(config, client=None, rng=random, now=None, sender=None, only_if_need
                 db.commit()
             # Resume committed requests that never began sending, including after downtime.
             with connect(config.database_path) as db:
-                audit_ids = [row[0] for row in db.execute("SELECT id FROM audits WHERE email_status='email_pending'")]
+                audit_ids = [row[0] for row in db.execute("SELECT id FROM audits WHERE email_status='email_pending' AND cancelled_at IS NULL")]
             failed_deliveries = routing_failures
             for audit_id in audit_ids:
                 if not deliver_audit(config, audit_id, sender=sender, now=delivery_now):

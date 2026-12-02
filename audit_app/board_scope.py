@@ -11,10 +11,12 @@ def is_eligible_listing(listing, rules=EligibilityRules(), *, require_class=Fals
     return eligibility_reason(listing, rules, require_class=require_class) is None
 
 
-def require_cornerstone_audit(db, audit_id):
-    row = db.execute('SELECT l.originating_system_name,l.agent_mls_id,l.agent_membership_class FROM audits a JOIN listings l ON l.id=a.listing_id WHERE a.id=?', (audit_id,)).fetchone()
+def require_cornerstone_audit(db, audit_id, *, allow_cancelled=False):
+    row = db.execute('SELECT a.cancelled_at,l.originating_system_name,l.agent_mls_id,l.agent_membership_class FROM audits a JOIN listings l ON l.id=a.listing_id WHERE a.id=?', (audit_id,)).fetchone()
     if not row or not is_eligible_listing(row, read_rules(db)):
         raise ValueError('Only eligible Cornerstone member listings can be audited or followed up.')
+    if row['cancelled_at'] and not allow_cancelled:
+        raise ValueError('This audit was cancelled.')
 
 
 def backfill_listing_boards(config, client=None):

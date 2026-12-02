@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — audit cancellation
+
+- Audit managers and IT administrators can confirm the MLS number to cancel an audit from the Audit queue. Listing history retains the listing, original result, and delivery history. Cancellation stops unsent notices and requests.
+
 ## Unreleased — manager listing deletion
 
 - Audit managers and IT administrators can delete a listing from Listing history after typing its MLS number. AuditDesk records the deletion and skips the same listing in future imports.

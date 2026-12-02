@@ -1731,17 +1731,17 @@ a.sort-button { color: inherit; text-decoration: none; }
 .danger-button { color: var(--danger, #b42318); border-color: #f0c6c2; }
 .listing-actions { display: flex; align-items: center; gap: 12px; }
 .listing-view-audit { color: var(--accent); text-decoration: underline; white-space: nowrap; }
-.listing-delete-link { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); white-space: nowrap; }
-.listing-delete-link:hover, .listing-delete-link:focus-visible { color: var(--text); text-decoration: underline; }
-@media (any-pointer: coarse) { .listing-delete-link { min-height: 44px; } }
-.listing-delete-panel { max-width: 620px; }
-.listing-delete-form { display: grid; gap: 8px; }
-.listing-delete-form label { font-weight: 600; }
-.listing-delete-form input { box-sizing: border-box; width: 100%; max-width: 240px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
-.listing-delete-form .form-actions { justify-content: flex-start; align-items: center; gap: 16px; margin-top: 12px; }
-.listing-delete-form .form-actions a { text-decoration: underline; }
-.listing-delete-form .danger-button { background: var(--danger); border-color: var(--danger); color: #fff; }
-.listing-delete-form .danger-button:hover { background: #9e2222; border-color: #9e2222; }
+.audit-cancel-link { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); white-space: nowrap; }
+.audit-cancel-link:hover, .audit-cancel-link:focus-visible { color: var(--text); text-decoration: underline; }
+@media (any-pointer: coarse) { .audit-cancel-link { min-height: 44px; } }
+.audit-cancel-panel { max-width: 620px; }
+.audit-cancel-form { display: grid; gap: 8px; }
+.audit-cancel-form label { font-weight: 600; }
+.audit-cancel-form input { box-sizing: border-box; width: 100%; max-width: 240px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+.audit-cancel-form .form-actions { justify-content: flex-start; align-items: center; gap: 16px; margin-top: 12px; }
+.audit-cancel-form .form-actions a { text-decoration: underline; }
+.audit-cancel-form .danger-button { background: var(--danger); border-color: var(--danger); color: #fff; }
+.audit-cancel-form .danger-button:hover { background: #9e2222; border-color: #9e2222; }
 
 .eligibility-layout { display: grid; gap: 20px; max-width: 780px; }
 .admin-content .eligibility-intro { margin: 0 0 20px; }

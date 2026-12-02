@@ -34,7 +34,7 @@ class ListPage:
             page.statuses = tuple(request.args.getlist('status')[:30])
             if tab == 'listings':
                 page.outcome = request.args.get('outcome', '')
-                if page.outcome not in {'', 'not_selected', 'pending', 'failed', 'passed'}:
+                if page.outcome not in {'', 'not_selected', 'pending', 'failed', 'passed', 'cancelled'}:
                     abort(400, 'Choose a valid audit outcome filter.')
             if tab == 'audits':
                 page.response = request.args.get('response', '')
@@ -82,7 +82,7 @@ class ListPage:
         outcome_filter = ''
         if self.tab == 'listings':
             options = ''.join(f'<option value="{value}" {"selected" if self.outcome == value else ""}>{label}</option>'
-                for value, label in (('', 'All outcomes'), ('not_selected', 'Not selected'), ('pending', 'Pending'), ('failed', 'Failed'), ('passed', 'Passed')))
+                for value, label in (('', 'All outcomes'), ('not_selected', 'Not selected'), ('pending', 'Pending'), ('failed', 'Failed'), ('passed', 'Passed'), ('cancelled', 'Cancelled')))
             outcome_filter = f'<label>Audit outcome<select name="outcome">{options}</select></label>'
         if self.tab == 'audits':
             options = ''.join(f'<option value="{value}" {"selected" if self.response == value else ""}>{label}</option>'
