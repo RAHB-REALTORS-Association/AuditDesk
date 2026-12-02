@@ -15,7 +15,7 @@ from .views.actions import action_button, action_link
 from .views.eligibility import eligibility_view
 from .views.deadlines import deadline_view, response_form
 from .lists import query_page
-from .listing_deletion import listing_for_deletion
+from .audit_cancellation import audit_for_cancellation
 from .security import allowed
 from .views.common import badge, esc, local_time, recipients, retry_token, sort_heading
 from .views.emails import template_editor
@@ -34,7 +34,7 @@ TAB_CAPABILITIES = {
 
 
 
-def render(config, tab="audits", notice="", form_values=None, error="", audit_id=None, preview_outcome=False, period="3m", eligibility_preview=False, listing_id=None):
+def render(config, tab="audits", notice="", form_values=None, error="", audit_id=None, preview_outcome=False, period="3m", eligibility_preview=False):
     now = datetime.now(timezone.utc)
     with connect(config.database_path) as db:
         if not db.in_transaction:
@@ -44,28 +44,28 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
         counts = {
             "processed": db.execute("SELECT count(*) FROM listings WHERE listing_allowed(originating_system_name,agent_mls_id,agent_membership_class)").fetchone()[0],
             "selected": db.execute("SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class)").fetchone()[0],
-            "open": db.execute("SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND COALESCE(a.outcome,'')<>'passed'").fetchone()[0],
+            "open": db.execute("SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND a.cancelled_at IS NULL AND COALESCE(a.outcome,'')<>'passed'").fetchone()[0],
             "sent": db.execute("SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND email_status='email_sent'").fetchone()[0],
-            "failed": db.execute("SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND email_status IN ('email_failed','email_unknown')").fetchone()[0],
+            "failed": db.execute("SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND a.cancelled_at IS NULL AND email_status IN ('email_failed','email_unknown')").fetchone()[0],
         }
         counts['overdue'] = db.execute("""SELECT count(*) FROM audits a JOIN listings l ON l.id=a.listing_id
             WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND a.email_status='email_sent'
-            AND a.outcome IS NULL AND a.response_received_at IS NULL
+            AND a.cancelled_at IS NULL AND a.outcome IS NULL AND a.response_received_at IS NULL
             AND julianday(COALESCE(a.response_due_at,datetime(a.email_sent_at,'+24 hours'))) <= julianday(?)""", (now.isoformat(),)).fetchone()[0]
         next_send = next_request_time(now, config.timezone, read_calendar(config, db), read_policy(config, db)) if tab == 'audits' else None
         audits, listings, runs = [], [], []
         reviewers = eligible_assignees(db)
-        if tab == "delete_listing":
-            listing_to_delete = listing_for_deletion(db, listing_id)
-            if listing_to_delete is None:
-                abort(404, "Listing not found.")
+        if tab == "cancel_audit":
+            listing_to_cancel = audit_for_cancellation(db, audit_id)
+            if listing_to_cancel is None:
+                abort(404, "Open audit not found.")
         elif tab == "audits":
             source = """SELECT a.*, l.mls_number, l.address, l.agent_email,
                 COALESCE(NULLIF(ar.display_name,''),ar.email) AS reviewer_name, ar.active AS active, ar.role AS role,
                 (SELECT count(*) FROM audits prior JOIN listings pl ON pl.id=prior.listing_id WHERE listing_allowed(pl.originating_system_name,pl.agent_mls_id,pl.agent_membership_class) AND prior.brokerage_id=a.brokerage_id AND prior.selected_at<a.selected_at) AS prior_count,
                 CASE WHEN a.outcome='failed' THEN 'follow_up_required' WHEN a.outcome IS NOT NULL THEN 'completed' WHEN ar.active=1 THEN 'in_progress'
                   WHEN a.assignee_user_id IS NOT NULL THEN 'needs_reassignment' ELSE 'not_started' END AS work_status
-                FROM audits a JOIN listings l ON l.id=a.listing_id LEFT JOIN app_users ar ON ar.id=a.assignee_user_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND COALESCE(a.outcome,'')<>'passed'"""
+                FROM audits a JOIN listings l ON l.id=a.listing_id LEFT JOIN app_users ar ON ar.id=a.assignee_user_id WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class) AND a.cancelled_at IS NULL AND COALESCE(a.outcome,'')<>'passed'"""
             source = f"""SELECT *, CASE WHEN outcome IS NOT NULL THEN 'completed'
                 WHEN response_received_at IS NOT NULL THEN 'received'
                 WHEN email_status='email_unknown' THEN 'unknown'
@@ -80,7 +80,7 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
                 'Status':'email_status','Assigned to':'reviewer_name','Outcome':'outcome','Work status':'work_status','History':'prior_count','Broker response':'deadline_sort'}, 'selected_at')
         elif tab == "listings":
             source = """SELECT l.*,a.id AS audit_id,a.outcome,a.issues,
-                CASE WHEN a.id IS NULL THEN 'not_selected' WHEN a.outcome IS NULL THEN 'pending' ELSE a.outcome END AS audit_outcome
+                CASE WHEN a.id IS NULL THEN 'not_selected' WHEN a.cancelled_at IS NOT NULL THEN 'cancelled' WHEN a.outcome IS NULL THEN 'pending' ELSE a.outcome END AS audit_outcome
                 FROM listings l LEFT JOIN audits a ON a.listing_id=l.id
                 WHERE listing_allowed(l.originating_system_name,l.agent_mls_id,l.agent_membership_class)"""
             listings, list_page = query_page(db, tab, source,
@@ -90,9 +90,9 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
         elif tab == "runs":
             source = """SELECT r.*,
                 (SELECT count(*) FROM audits a WHERE a.selected_at=r.started_at
-                  AND a.email_status IN ('email_failed','email_unknown','email_blocked')) AS email_issues,
+                  AND a.cancelled_at IS NULL AND a.email_status IN ('email_failed','email_unknown','email_blocked')) AS email_issues,
                 (SELECT count(*) FROM audits a WHERE a.selected_at=r.started_at
-                  AND a.email_status='email_pending') AS email_pending
+                  AND a.cancelled_at IS NULL AND a.email_status='email_pending') AS email_pending
                 FROM runs r"""
             source = f"""SELECT *, CASE WHEN status='completed' AND email_issues>0 THEN 'completed_with_email_errors'
                 WHEN status='completed' AND email_pending>0 THEN 'completed_with_pending_email'
@@ -150,24 +150,23 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
     elif tab == "brokerages":
         title, subtitle = "Brokerage statistics", "Review audit selection across brokerages."
         content = brokerage_view(config, period)
-    elif tab == "delete_listing":
-        title, subtitle = "Delete listing", "Permanently remove this listing from AuditDesk."
-        listing = listing_to_delete
+    elif tab == "cancel_audit":
+        title, subtitle = "Cancel audit", "Remove this audit from the open queue."
+        listing = listing_to_cancel
         message = f'<p class="error" role="alert">{esc(error)}</p>' if error else ""
-        content = f'''<section class="panel admin-panel listing-delete-panel">
+        content = f'''<section class="panel admin-panel audit-cancel-panel">
           <div class="panel-head"><div><h2>MLS {esc(listing["mls_number"])}</h2>
           <p>{esc(listing["address"])}</p></div></div>
           <div class="admin-content">
-            <p id="listing-delete-help">This permanently removes the listing and its audit and email history from
-            AuditDesk. The listing stays in MLS, and AuditDesk will skip it in future imports.</p>
+            <p id="audit-cancel-help">The listing and audit history will remain in Listing history. Any unsent audit emails will be stopped.</p>
             {message}
-            <form class="listing-delete-form" method="post" action="/listings/{listing["id"]}/delete">
-              <input type="hidden" name="token" value="{retry_token(config, listing["id"])}">
+            <form class="audit-cancel-form" method="post" action="/audits/{audit_id}/cancel">
+              <input type="hidden" name="token" value="{retry_token(config, audit_id)}">
               <label for="confirm-mls-number">Type the MLS number to confirm</label>
               <input id="confirm-mls-number" name="mls_number" type="text" autocomplete="off"
-                     aria-describedby="listing-delete-help" required>
-              <div class="form-actions"><a href="/?tab=listings">Cancel</a>
-              <button class="danger-button" type="submit">Delete listing</button></div>
+                     aria-describedby="audit-cancel-help" required>
+              <div class="form-actions"><a href="/?tab=audits">Back to audit queue</a>
+              <button class="danger-button" type="submit">Cancel audit</button></div>
             </form>
           </div></section>'''
     elif tab == "listings":
@@ -179,8 +178,6 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
             if r["outcome"] == "passed" and r["issues"]:
                 outcome += '<small>Remediated</small>'
             detail = f'<a class="listing-view-audit" href="/?tab=outcome&amp;id={r["audit_id"]}">View audit</a>' if r["audit_id"] is not None and allowed("audits.result") else ""
-            if allowed("listings.delete"):
-                detail += f'<a class="listing-delete-link" href="/listings/{r["id"]}/delete" aria-label="Delete listing {esc(r["mls_number"])}">Delete listing</a>'
             detail = f'<div class="listing-actions">{detail}</div>' if detail else "—"
             rows += f'<tr><td data-sort="{esc(r["mls_number"])}"><strong>{esc(r["mls_number"])}</strong><small>{esc(r["address"])}</small></td><td data-sort="{esc(r["entry_timestamp"])}">{esc(local_time(r["entry_timestamp"], config.timezone))}</td><td>{esc(r["brokerage_name"])}</td><td>{esc(r["agent_name"])}</td><td>{badge(r["processing_status"])}</td><td>{outcome}</td><td>{detail}</td></tr>'
         title, subtitle = "Listing history", "Every Cornerstone member listing considered, with selection status and audit results."
@@ -243,11 +240,14 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
                 assignment = ""
             if allowed('audits.assign_self') and r['assignee_user_id'] is None and r['outcome'] is None:
                 assignment += f'<form method="post" action="/assignment/{r["id"]}/self" class="assignment-form"><input type="hidden" name="token" value="{assignment_token}"><button type="submit" aria-label="Assign MLS {esc(r["mls_number"])} to me">Assign to me</button></form>'
+            cancel = (f'<a class="audit-cancel-link" href="/audits/{r["id"]}/cancel" aria-label="Cancel audit for MLS {esc(r["mls_number"])}">Cancel audit</a>'
+                      if allowed("audits.cancel") else "")
+            actions = f'<div class="row-actions">{retry}</div>' if retry else ""
             reviewer_label = r["reviewer_name"] or ""
             selection = f'<td class="audit-select"><input type="checkbox" name="audit_ids" value="{r["id"]}" form="bulk-assignment" aria-label="Select MLS {esc(r["mls_number"])}"></td>' if selectable else ""
-            rows += f'<tr>{selection}<td class="history-property" data-sort="{esc(r["mls_number"])}"><strong>{esc(r["mls_number"])}</strong><small>{esc(r["address"])}</small></td><td class="history-response">{response}</td><td data-sort="{esc(r["selected_at"])}">{esc(local_time(r["selected_at"], config.timezone))}</td><td data-sort="{esc(r["brokerage_name"])}">{esc(r["brokerage_name"])}<small>{esc(r["broker_name"])}</small></td><td data-sort="{esc(r["agent_name"])}">{esc(r["agent_name"])}<small>{esc(r["agent_email"])}</small></td><td class="history-recipient"><span class="muted">To:</span> {esc(recipients(r["intended_to"]))}<small>CC: {esc(recipients(r["intended_cc"]))}</small>{test_delivery}</td><td data-sort="{esc(r["email_status"])}">{mode} {badge(r["email_status"])}<small class="error">{esc(r["last_error"]) if r["last_error"] else ""}</small></td><td>{badge(work_status.lower().replace(" ", "_"))}</td><td data-sort="{esc(reviewer_label or "Unassigned")}">{assignment}<small>{esc(reviewer_label) if reviewer_label else ""}</small></td><td data-sort="{r["prior_count"]}">{r["prior_count"]} prior</td><td>{outcome}</td><td class="history-actions"><div class="row-actions">{retry}</div></td></tr>'
-        title, subtitle = "Audit queue", "Audits awaiting review and failed audits requiring follow-up. Passed audits are available in Listing history."
-    if tab not in {"template", "failure_template", "outcome", "delete_listing", "admin", "manage", "report", "brokerages", "users", "activity", "recovery", "calendar", "eligibility"}:
+            rows += f'<tr>{selection}<td class="history-property" data-sort="{esc(r["mls_number"])}"><strong>{esc(r["mls_number"])}</strong><small>{esc(r["address"])}</small></td><td class="history-response">{response}</td><td data-sort="{esc(r["selected_at"])}">{esc(local_time(r["selected_at"], config.timezone))}</td><td data-sort="{esc(r["brokerage_name"])}">{esc(r["brokerage_name"])}<small>{esc(r["broker_name"])}</small></td><td data-sort="{esc(r["agent_name"])}">{esc(r["agent_name"])}<small>{esc(r["agent_email"])}</small></td><td class="history-recipient"><span class="muted">To:</span> {esc(recipients(r["intended_to"]))}<small>CC: {esc(recipients(r["intended_cc"]))}</small>{test_delivery}</td><td data-sort="{esc(r["email_status"])}">{mode} {badge(r["email_status"])}<small class="error">{esc(r["last_error"]) if r["last_error"] else ""}</small></td><td>{badge(work_status.lower().replace(" ", "_"))}</td><td data-sort="{esc(reviewer_label or "Unassigned")}">{assignment}<small>{esc(reviewer_label) if reviewer_label else ""}</small></td><td data-sort="{r["prior_count"]}">{r["prior_count"]} prior</td><td>{outcome}</td><td class="history-actions">{actions}{cancel}</td></tr>'
+        title, subtitle = "Audit queue", "Audits awaiting review and failed audits requiring follow-up. Passed and cancelled audits are available in Listing history."
+    if tab not in {"template", "failure_template", "outcome", "cancel_audit", "admin", "manage", "report", "brokerages", "users", "activity", "recovery", "calendar", "eligibility"}:
         if not rows:
             rows = f'<tr><td colspan="{(13 if allowed("audits.assign") or allowed("audits.refresh") else 12) if tab == "audits" else 6 if tab == "runs" else 7}" class="empty">No records match these filters.</td></tr>'
         bulk = ""

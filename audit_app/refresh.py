@@ -29,7 +29,7 @@ def refresh_audits(config, audit_ids, client=None):
                 if not audit:
                     raise ValueError('An audit no longer exists. Reload the list.')
                 listing = db.execute('SELECT * FROM listings WHERE id=?', (audit['listing_id'],)).fetchone()
-                if audit['email_status'] not in {'email_failed','email_pending'} or audit['outcome']:
+                if audit['email_status'] not in {'email_failed','email_pending'} or audit['outcome'] or audit['cancelled_at']:
                     skipped += 1
                     continue
                 if audit['test_mode'] and not config.test_mode:

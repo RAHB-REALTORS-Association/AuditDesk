@@ -32,7 +32,7 @@ def asana_handoff(config, data):
 
 def outcome_view(config, audit_id, issues="", error="", preview=False):
     with connect(config.database_path) as db:
-        require_cornerstone_audit(db, audit_id)
+        require_cornerstone_audit(db, audit_id, allow_cancelled=True)
         row = db.execute("""SELECT a.*,l.mls_number,l.address,l.agent_name AS listing_agent_name,
             l.agent_email,l.brokerage_email,l.broker_email,l.broker_first_name FROM audits a
             JOIN listings l ON l.id=a.listing_id WHERE a.id=?""", (audit_id,)).fetchone()
@@ -40,8 +40,23 @@ def outcome_view(config, audit_id, issues="", error="", preview=False):
     if not row:
         return '<section class="panel outcome-panel">Audit not found.</section>'
     data = dict(row)
-    response = '<div class="response-summary"><h3>Broker response</h3>' + deadline_view(config, data) + response_form(config, data, detailed=True) + '</div>'
     heading = f'<div class="panel-head"><div><h2>MLS {esc(data["mls_number"])} · {esc(data["address"])}</h2><p>{esc(data["brokerage_name"])} · {esc(data["broker_name"])}</p></div></div>'
+    if data["cancelled_at"]:
+        details = f'<p>{badge("cancelled")} {esc(local_time(data["cancelled_at"], config.timezone))}</p>'
+        if data["email_sent_at"]:
+            details += f'<p>Audit request sent {esc(local_time(data["email_sent_at"], config.timezone))}</p>'
+        if data["response_received_at"]:
+            details += f'<p>Broker response received {esc(local_time(data["response_received_at"], config.timezone))}</p>'
+        if data["outcome"]:
+            details += f'<p>Original result: {badge(data["outcome"])} {esc(local_time(data["outcome_at"], config.timezone))}</p>'
+        if data["issues"]:
+            details += f'<h3>Issues recorded</h3><pre class="outcome-issues">{esc(data["issues"])}</pre>'
+        if data["failure_email_sent_at"]:
+            details += f'<p>Follow-up notice sent {esc(local_time(data["failure_email_sent_at"], config.timezone))}</p>'
+        if data["asana_task_url"]:
+            details += f'<p><a href="{esc(data["asana_task_url"])}" target="_blank" rel="noopener noreferrer">Open Asana task</a></p>'
+        return f'<section class="panel outcome-panel">{heading}<div class="outcome-content">{details}<a href="/?tab=listings">Back to listing history</a></div></section>'
+    response = '<div class="response-summary"><h3>Broker response</h3>' + deadline_view(config, data) + response_form(config, data, detailed=True) + '</div>'
     if data["outcome"]:
         details = ('<p class="form-error" role="alert">' + esc(error) + '</p>' if error else '')
         details += f'<p>Result: {badge(data["outcome"])}</p>'

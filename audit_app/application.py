@@ -25,7 +25,7 @@ from .brokerage_report import PERIODS, brokerage_statistics
 from .config import development_config, load_config, validate_web_config
 from .database import SCHEMA_VERSION, connect, init_db
 from .job import deliver_audit
-from .listing_deletion import delete_listing
+from .audit_cancellation import cancel_audit
 from .refresh import refresh_audits
 from .eligibility import rules_from_form, save_rules
 from .office_calendar import save_calendar
@@ -281,18 +281,18 @@ def create_app(config=None, verifier=None):
         delete_user(config, user_id, request.form.get('version',''))
         return done('users', 'Person deleted. Their audits are now unassigned.')
 
-    @app.route('/listings/<int:listing_id>/delete', methods=['GET', 'POST'])
-    @require('listings.delete')
-    def remove_listing(listing_id):
+    @app.route('/audits/<int:audit_id>/cancel', methods=['GET', 'POST'])
+    @require('audits.cancel')
+    def cancel_selected_audit(audit_id):
         if request.method == 'GET':
-            return web.render(config, 'delete_listing', listing_id=listing_id)
+            return web.render(config, 'cancel_audit', audit_id=audit_id)
         try:
-            number = delete_listing(config, listing_id, request.form.get('mls_number', ''))
+            number = cancel_audit(config, audit_id, request.form.get('mls_number', ''))
         except LookupError as error:
             abort(404, str(error))
         except ValueError as error:
-            return web.render(config, 'delete_listing', listing_id=listing_id, error=str(error)), 400
-        return done('listings', f'MLS {number} was deleted from AuditDesk.')
+            return web.render(config, 'cancel_audit', audit_id=audit_id, error=str(error)), 400
+        return done('audits', f'Audit for MLS {number} was cancelled. It remains in Listing history.')
 
     @app.post('/assignment/<int:item_id>/self')
     @require('audits.assign_self')
@@ -407,8 +407,8 @@ def create_app(config=None, verifier=None):
             sent = deliver_audit(config, audit_id, retry=True)
             if not sent:
                 with connect(config.database_path) as db:
-                    row = db.execute('SELECT email_status FROM audits WHERE id=?', (audit_id,)).fetchone()
-                if row and row['email_status'] == 'email_pending':
+                    row = db.execute('SELECT email_status,cancelled_at FROM audits WHERE id=?', (audit_id,)).fetchone()
+                if row and not row['cancelled_at'] and row['email_status'] == 'email_pending':
                     return done('audits', 'Request queued for the next eligible office window. Email and scheduling must be enabled for automatic delivery.')
         return done("audits", "Email accepted by SendGrid." if sent else "Email was not sent. Check status and configuration.")
 
