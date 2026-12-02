@@ -154,18 +154,22 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
         title, subtitle = "Delete listing", "Permanently remove this listing from AuditDesk."
         listing = listing_to_delete
         message = f'<p class="error" role="alert">{esc(error)}</p>' if error else ""
-        content = f'''<section class="panel"><h2>MLS {esc(listing["mls_number"])}</h2>
-          <p>{esc(listing["address"])}</p>
-          <p>Deletion removes the listing and any associated audit and email history from AuditDesk.
-          The MLS listing stays in the MLS and AuditDesk will skip this record during future imports.</p>
-          {message}
-          <form method="post" action="/listings/{listing["id"]}/delete">
-            <input type="hidden" name="token" value="{retry_token(config, listing["id"])}">
-            <label for="confirm-mls-number">Type the MLS number to confirm</label>
-            <input id="confirm-mls-number" name="mls_number" type="text" autocomplete="off" required>
-            <div class="form-actions"><button class="danger-button" type="submit">Delete listing</button>
-            <a href="/?tab=listings">Cancel</a></div>
-          </form></section>'''
+        content = f'''<section class="panel admin-panel listing-delete-panel">
+          <div class="panel-head"><div><h2>MLS {esc(listing["mls_number"])}</h2>
+          <p>{esc(listing["address"])}</p></div></div>
+          <div class="admin-content">
+            <p id="listing-delete-help">This permanently removes the listing and its audit and email history from
+            AuditDesk. The listing stays in MLS, and AuditDesk will skip it in future imports.</p>
+            {message}
+            <form class="listing-delete-form" method="post" action="/listings/{listing["id"]}/delete">
+              <input type="hidden" name="token" value="{retry_token(config, listing["id"])}">
+              <label for="confirm-mls-number">Type the MLS number to confirm</label>
+              <input id="confirm-mls-number" name="mls_number" type="text" autocomplete="off"
+                     aria-describedby="listing-delete-help" required>
+              <div class="form-actions"><a href="/?tab=listings">Cancel</a>
+              <button class="danger-button" type="submit">Delete listing</button></div>
+            </form>
+          </div></section>'''
     elif tab == "listings":
         headings = "".join((sort_heading("MLS / Property"), sort_heading("Entered", "date"), sort_heading("Brokerage"),
                             sort_heading("Listing agent"), sort_heading("Processing status"), sort_heading("Audit outcome"), "<th>Actions</th>"))
@@ -174,10 +178,10 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
             outcome = badge(r["audit_outcome"])
             if r["outcome"] == "passed" and r["issues"]:
                 outcome += '<small>Remediated</small>'
-            detail = f'<a href="/?tab=outcome&amp;id={r["audit_id"]}">View audit</a>' if r["audit_id"] is not None and allowed("audits.result") else ""
+            detail = f'<a class="listing-view-audit" href="/?tab=outcome&amp;id={r["audit_id"]}">View audit</a>' if r["audit_id"] is not None and allowed("audits.result") else ""
             if allowed("listings.delete"):
-                detail += f' <a href="/listings/{r["id"]}/delete" aria-label="Delete MLS {esc(r["mls_number"])}">Delete listing</a>'
-            detail = detail or "—"
+                detail += f'<a class="listing-delete-link" href="/listings/{r["id"]}/delete" aria-label="Delete listing {esc(r["mls_number"])}">Delete listing</a>'
+            detail = f'<div class="listing-actions">{detail}</div>' if detail else "—"
             rows += f'<tr><td data-sort="{esc(r["mls_number"])}"><strong>{esc(r["mls_number"])}</strong><small>{esc(r["address"])}</small></td><td data-sort="{esc(r["entry_timestamp"])}">{esc(local_time(r["entry_timestamp"], config.timezone))}</td><td>{esc(r["brokerage_name"])}</td><td>{esc(r["agent_name"])}</td><td>{badge(r["processing_status"])}</td><td>{outcome}</td><td>{detail}</td></tr>'
         title, subtitle = "Listing history", "Every Cornerstone member listing considered, with selection status and audit results."
     elif tab == "runs":

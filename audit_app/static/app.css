@@ -1729,6 +1729,17 @@ a.sort-button { color: inherit; text-decoration: none; }
 .badge.warning { color: var(--warning, #a15c00); background: #fff4df; }
 @media (max-width: 480px) { .office-hours-row { grid-template-columns: 1fr 1fr; gap: 8px; } .office-hours-row strong { grid-column: 1 / -1; } }
 .danger-button { color: var(--danger, #b42318); border-color: #f0c6c2; }
+.listing-actions { display: flex; align-items: center; gap: 12px; }
+.listing-view-audit { color: var(--accent); text-decoration: underline; white-space: nowrap; }
+.listing-delete-link { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
+.listing-delete-link:hover { color: var(--danger, #b42318); background: #fff4f2; border-color: #f0c6c2; }
+@media (any-pointer: coarse) { .listing-delete-link { min-height: 44px; } }
+.listing-delete-panel { max-width: 620px; }
+.listing-delete-form { display: grid; gap: 8px; }
+.listing-delete-form label { font-weight: 600; }
+.listing-delete-form input { box-sizing: border-box; width: 100%; max-width: 240px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+.listing-delete-form .form-actions { justify-content: flex-start; align-items: center; gap: 16px; margin-top: 12px; }
+.listing-delete-form .form-actions a { text-decoration: underline; }
 
 .eligibility-layout { display: grid; gap: 20px; max-width: 780px; }
 .admin-content .eligibility-intro { margin: 0 0 20px; }
