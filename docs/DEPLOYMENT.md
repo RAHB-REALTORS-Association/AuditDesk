@@ -166,3 +166,7 @@ Defaults preserve current operation: every weekday is permitted subject to the o
 ## Request email time (schema 12)
 
 Back up before upgrading, then stop/start the single application with its persistent volume retained. Schema 12 adds an empty-default send time to the existing request schedule, preserving current behavior, queued requests and sent deadlines. Older images reject schema 12; rollback requires the pre-upgrade backup. No new environment variable or scheduler restart is needed when staff change the time.
+
+## Manager listing deletion (schema 13)
+
+Back up before upgrading. Stop and start the single application on the existing persistent volume. Schema 13 adds a table that prevents deleted listings from being imported again. Older images reject schema 13. Rolling back to an older image requires restoring the pre-upgrade backup.

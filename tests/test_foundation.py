@@ -113,6 +113,46 @@ class FoundationTests(unittest.TestCase):
             admin=db.execute("SELECT * FROM app_users WHERE email='admin@example.com'").fetchone()
         self.assertEqual(self.post(f"/users/{admin['id']}/delete",{'version':str(admin['version'])},page='/?tab=users').status_code,400)
 
+    def test_listing_delete_requires_manager_confirmation_and_reserves_ids(self):
+        self.seed_asana_audits()
+        path = '/listings/3/delete'
+        form = {'mls_number': '3'}
+        listings = '/?tab=listings'
+        self.assertIn(path, self.get(listings, role='manager').text)
+        self.assertNotIn(path, self.get(listings, role='reviewer').text)
+        self.assertEqual(self.get(path, role='reviewer').status_code, 403)
+        self.assertEqual(self.post(path, form, role='reviewer').status_code, 403)
+        self.assertIn('Type the MLS number to confirm', self.get(path, role='manager').text)
+        for incorrect in ({}, {'mls_number': '2'}):
+            self.assertEqual(self.post(path, incorrect, role='manager', page=path).status_code, 400)
+        self.assertEqual(self.post(path, {**form, 'revision': '999999'}, role='manager', page=path).status_code, 409)
+        with connect(self.config.database_path) as db:
+            for table in ('email_attempts', 'failure_email_attempts'):
+                db.execute(f"INSERT INTO {table}(audit_id,attempted_at,status,actual_recipients) VALUES(3,?,'email_sent','[]')",
+                           (NOW.isoformat(),))
+            db.execute("UPDATE audits SET failure_email_status='email_sending' WHERE id=3")
+            db.commit()
+        self.assertEqual(self.post(path, form, role='manager', page=path).status_code, 400)
+        with connect(self.config.database_path) as db:
+            db.execute("UPDATE audits SET failure_email_status='email_sent' WHERE id=3")
+            db.commit()
+        self.assertEqual(self.post(path, form, role='manager', page=path).status_code, 303)
+        self.assertEqual(self.get(path, role='manager').status_code, 404)
+        self.assertEqual(self.get('/?tab=outcome&id=3').status_code, 404)
+        with connect(self.config.database_path) as db:
+            for table, key in (('listings', 'id'), ('audits', 'id'), ('email_attempts', 'audit_id'),
+                               ('failure_email_attempts', 'audit_id')):
+                self.assertIsNone(db.execute(f"SELECT 1 FROM {table} WHERE {key}=3").fetchone())
+            deleted = db.execute("SELECT actor,target FROM activity_events WHERE action='listing.deleted'").fetchone()
+            self.assertEqual(tuple(deleted), ('manager', '3'))
+        sender = Mock(return_value='fake-message')
+        result = run_job(self.config, FakeClient([listing('3'), listing('4')]), now=NOW, sender=sender)
+        self.assertEqual((result['new'], result['selected']), (1, 1))
+        sender.assert_called_once()
+        with connect(self.config.database_path) as db:
+            self.assertEqual(tuple(db.execute("SELECT id,listing_id FROM audits ORDER BY id DESC LIMIT 1").fetchone()),
+                             (4, 4))
+
     def test_bulk_refresh_route_has_selection_and_accepts_multiple_ids(self):
         self.seed_asana_audits()
         page=self.get(role='reviewer').text
@@ -704,12 +744,12 @@ class FoundationTests(unittest.TestCase):
         download=self.post('/manage/backup',{},page='/?tab=recovery')
         self.assertEqual(download.status_code,200,download.data[:100])
         self.assertEqual(download.mimetype,'application/octet-stream')
-        self.assertIn('schema-12.sqlite3',download.headers['Content-Disposition'])
+        self.assertIn('schema-13.sqlite3',download.headers['Content-Disposition'])
         self.assertEqual(download.headers['Cache-Control'],'no-store')
         snapshot=Path(self.temp.name)/'download.sqlite3'
         snapshot.write_bytes(download.data)
         download.close()
-        self.assertEqual(validate(snapshot), 12)
+        self.assertEqual(validate(snapshot), 13)
         def upload(value, role='admin', token=None):
             self.get('/?tab=recovery',role=role)
             with self.client.session_transaction(base_url=self.config.public_url) as session:
@@ -741,7 +781,7 @@ class FoundationTests(unittest.TestCase):
     def test_backup_restore_integrity_and_refuse_live_restore(self):
         file=Path(self.temp.name)/'backup.sqlite3'
         backup(self.config,file)
-        self.assertEqual(validate(file), 12)
+        self.assertEqual(validate(file), 13)
         with self.assertRaises(FileExistsError):backup(self.config,file)
         with self.assertRaises(ValueError):restore(self.config,file,'wrong')
         from audit_app.runtime import start_runtime
@@ -766,7 +806,7 @@ class FoundationTests(unittest.TestCase):
             db.commit()
         init_db(old);init_db(old)
         with connect(old) as db:
-            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 12)
+            self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 13)
             self.assertIsNone(db.execute("SELECT name FROM sqlite_master WHERE name='audit_reviewers'").fetchone())
             db.execute('PRAGMA user_version=99')
         with self.assertRaises(ValueError):init_db(old)
