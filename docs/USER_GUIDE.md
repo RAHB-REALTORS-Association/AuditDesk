@@ -7,12 +7,16 @@ Open the AuditDesk HTTPS address and sign in through Cloudflare Access. If ident
 | Role | Capabilities |
 | --- | --- |
 | Reviewer | View shared audits/listings/runs, assign unassigned unfinished audits to themselves, refresh unsent audit data, record pass/fail results, retry failed emails, read reports and export brokerage PDFs |
-| Audit manager | Reviewer capabilities plus individual/bulk assignments, selection percentage and email templates |
+| Audit manager | Reviewer capabilities plus individual/bulk assignments, listing deletion, selection percentage and email templates |
 | IT administrator | Manager capabilities plus access management and activity-log export |
 
 No one receives a role automatically merely by signing in. IT can change or disable access under **Manage → Access**. Changes take effect on the next request. Bootstrap administrators are protected from demotion. Active accounts with permission to record audit results are available for assignment. Reviewer, Audit manager, and IT administrator roles currently have this permission. The activity log records the authenticated person making each change.
 
 IT can use **Delete person** in **Manage → Access** to remove an account and revoke access. Confirming deletion clears that person's audit assignments while preserving audits, results, email attempts, and activity history. Your own account, bootstrap administrators, and the last active administrator cannot be deleted.
+
+## Delete a listing from AuditDesk
+
+Audit managers and IT administrators can choose **Delete listing** in **Listing history**. Check the property and type its MLS number to confirm. This permanently removes the listing, its audit, and its delivery history from AuditDesk. The MLS record remains in the MLS, and future imports skip that record. The activity log records the deletion. If a request or notice is being sent, wait for delivery to finish before deleting.
 
 ## Refresh corrected listing data
 

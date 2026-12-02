@@ -11,8 +11,8 @@ from .database import connect
 
 CAPABILITIES = {
     "reviewer": frozenset({"audits.read", "audits.result", "audits.assign_self", "email.retry", "audits.refresh", "reports.read"}),
-    "manager": frozenset({"audits.read", "audits.result", "audits.assign_self", "email.retry", "audits.refresh", "reports.read", "audits.assign", "settings.manage", "templates.manage"}),
-    "admin": frozenset({"audits.read", "audits.result", "audits.assign_self", "email.retry", "audits.refresh", "reports.read", "audits.assign", "settings.manage", "templates.manage", "users.manage", "activity.read", "backups.manage"}),
+    "manager": frozenset({"audits.read", "audits.result", "audits.assign_self", "email.retry", "audits.refresh", "reports.read", "audits.assign", "listings.delete", "settings.manage", "templates.manage"}),
+    "admin": frozenset({"audits.read", "audits.result", "audits.assign_self", "email.retry", "audits.refresh", "reports.read", "audits.assign", "listings.delete", "settings.manage", "templates.manage", "users.manage", "activity.read", "backups.manage"}),
 }
 
 

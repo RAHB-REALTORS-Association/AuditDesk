@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — manager listing deletion
+
+- Audit managers and IT administrators can delete a listing from Listing history after typing its MLS number. AuditDesk records the deletion and skips the same listing in future imports.
+
 ## 2026-11-23 — Gunicorn runtime update
 
 - Upgrade the installed Gunicorn runtime to 27.0.1 and align the permitted range with version 27. Preserve the single-worker, four-thread deployment configuration.

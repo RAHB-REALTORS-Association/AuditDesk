@@ -2,7 +2,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 SCHEMA = """
 PRAGMA journal_mode=DELETE;
@@ -61,6 +61,11 @@ CREATE TABLE IF NOT EXISTS audits (
   failure_actual_recipients TEXT,
   asana_task_url TEXT,
   assignee_user_id INTEGER REFERENCES app_users(id)
+);
+CREATE TABLE IF NOT EXISTS deleted_listings (
+  listing_id INTEGER PRIMARY KEY,
+  audit_id INTEGER UNIQUE,
+  bridge_listing_id TEXT NOT NULL UNIQUE
 );
 CREATE TABLE IF NOT EXISTS selection_settings (
   id INTEGER PRIMARY KEY CHECK(id = 1),

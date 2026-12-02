@@ -2,7 +2,7 @@
 
 Feature-specific HTML belongs in views/. Request handling belongs in application.py.
 """
-from flask import g, has_request_context, request
+from flask import abort, g, has_request_context, request
 import re
 from datetime import datetime, timezone
 
@@ -15,6 +15,7 @@ from .views.actions import action_button, action_link
 from .views.eligibility import eligibility_view
 from .views.deadlines import deadline_view, response_form
 from .lists import query_page
+from .listing_deletion import listing_for_deletion
 from .security import allowed
 from .views.common import badge, esc, local_time, recipients, retry_token, sort_heading
 from .views.emails import template_editor
@@ -33,7 +34,7 @@ TAB_CAPABILITIES = {
 
 
 
-def render(config, tab="audits", notice="", form_values=None, error="", audit_id=None, preview_outcome=False, period="3m", eligibility_preview=False):
+def render(config, tab="audits", notice="", form_values=None, error="", audit_id=None, preview_outcome=False, period="3m", eligibility_preview=False, listing_id=None):
     now = datetime.now(timezone.utc)
     with connect(config.database_path) as db:
         if not db.in_transaction:
@@ -54,7 +55,11 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
         next_send = next_request_time(now, config.timezone, read_calendar(config, db), read_policy(config, db)) if tab == 'audits' else None
         audits, listings, runs = [], [], []
         reviewers = eligible_assignees(db)
-        if tab == "audits":
+        if tab == "delete_listing":
+            listing_to_delete = listing_for_deletion(db, listing_id)
+            if listing_to_delete is None:
+                abort(404, "Listing not found.")
+        elif tab == "audits":
             source = """SELECT a.*, l.mls_number, l.address, l.agent_email,
                 COALESCE(NULLIF(ar.display_name,''),ar.email) AS reviewer_name, ar.active AS active, ar.role AS role,
                 (SELECT count(*) FROM audits prior JOIN listings pl ON pl.id=prior.listing_id WHERE listing_allowed(pl.originating_system_name,pl.agent_mls_id,pl.agent_membership_class) AND prior.brokerage_id=a.brokerage_id AND prior.selected_at<a.selected_at) AS prior_count,
@@ -145,6 +150,26 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
     elif tab == "brokerages":
         title, subtitle = "Brokerage statistics", "Review audit selection across brokerages."
         content = brokerage_view(config, period)
+    elif tab == "delete_listing":
+        title, subtitle = "Delete listing", "Permanently remove this listing from AuditDesk."
+        listing = listing_to_delete
+        message = f'<p class="error" role="alert">{esc(error)}</p>' if error else ""
+        content = f'''<section class="panel admin-panel listing-delete-panel">
+          <div class="panel-head"><div><h2>MLS {esc(listing["mls_number"])}</h2>
+          <p>{esc(listing["address"])}</p></div></div>
+          <div class="admin-content">
+            <p id="listing-delete-help">This permanently removes the listing and its audit and email history from
+            AuditDesk. The listing stays in MLS, and AuditDesk will skip it in future imports.</p>
+            {message}
+            <form class="listing-delete-form" method="post" action="/listings/{listing["id"]}/delete">
+              <input type="hidden" name="token" value="{retry_token(config, listing["id"])}">
+              <label for="confirm-mls-number">Type the MLS number to confirm</label>
+              <input id="confirm-mls-number" name="mls_number" type="text" autocomplete="off"
+                     aria-describedby="listing-delete-help" required>
+              <div class="form-actions"><a href="/?tab=listings">Cancel</a>
+              <button class="danger-button" type="submit">Delete listing</button></div>
+            </form>
+          </div></section>'''
     elif tab == "listings":
         headings = "".join((sort_heading("MLS / Property"), sort_heading("Entered", "date"), sort_heading("Brokerage"),
                             sort_heading("Listing agent"), sort_heading("Processing status"), sort_heading("Audit outcome"), "<th>Actions</th>"))
@@ -153,7 +178,10 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
             outcome = badge(r["audit_outcome"])
             if r["outcome"] == "passed" and r["issues"]:
                 outcome += '<small>Remediated</small>'
-            detail = f'<a href="/?tab=outcome&amp;id={r["audit_id"]}">View audit</a>' if r["audit_id"] is not None and allowed("audits.result") else "—"
+            detail = f'<a class="listing-view-audit" href="/?tab=outcome&amp;id={r["audit_id"]}">View audit</a>' if r["audit_id"] is not None and allowed("audits.result") else ""
+            if allowed("listings.delete"):
+                detail += f'<a class="listing-delete-link" href="/listings/{r["id"]}/delete" aria-label="Delete listing {esc(r["mls_number"])}">Delete listing</a>'
+            detail = f'<div class="listing-actions">{detail}</div>' if detail else "—"
             rows += f'<tr><td data-sort="{esc(r["mls_number"])}"><strong>{esc(r["mls_number"])}</strong><small>{esc(r["address"])}</small></td><td data-sort="{esc(r["entry_timestamp"])}">{esc(local_time(r["entry_timestamp"], config.timezone))}</td><td>{esc(r["brokerage_name"])}</td><td>{esc(r["agent_name"])}</td><td>{badge(r["processing_status"])}</td><td>{outcome}</td><td>{detail}</td></tr>'
         title, subtitle = "Listing history", "Every Cornerstone member listing considered, with selection status and audit results."
     elif tab == "runs":
@@ -219,7 +247,7 @@ def render(config, tab="audits", notice="", form_values=None, error="", audit_id
             selection = f'<td class="audit-select"><input type="checkbox" name="audit_ids" value="{r["id"]}" form="bulk-assignment" aria-label="Select MLS {esc(r["mls_number"])}"></td>' if selectable else ""
             rows += f'<tr>{selection}<td class="history-property" data-sort="{esc(r["mls_number"])}"><strong>{esc(r["mls_number"])}</strong><small>{esc(r["address"])}</small></td><td class="history-response">{response}</td><td data-sort="{esc(r["selected_at"])}">{esc(local_time(r["selected_at"], config.timezone))}</td><td data-sort="{esc(r["brokerage_name"])}">{esc(r["brokerage_name"])}<small>{esc(r["broker_name"])}</small></td><td data-sort="{esc(r["agent_name"])}">{esc(r["agent_name"])}<small>{esc(r["agent_email"])}</small></td><td class="history-recipient"><span class="muted">To:</span> {esc(recipients(r["intended_to"]))}<small>CC: {esc(recipients(r["intended_cc"]))}</small>{test_delivery}</td><td data-sort="{esc(r["email_status"])}">{mode} {badge(r["email_status"])}<small class="error">{esc(r["last_error"]) if r["last_error"] else ""}</small></td><td>{badge(work_status.lower().replace(" ", "_"))}</td><td data-sort="{esc(reviewer_label or "Unassigned")}">{assignment}<small>{esc(reviewer_label) if reviewer_label else ""}</small></td><td data-sort="{r["prior_count"]}">{r["prior_count"]} prior</td><td>{outcome}</td><td class="history-actions"><div class="row-actions">{retry}</div></td></tr>'
         title, subtitle = "Audit queue", "Audits awaiting review and failed audits requiring follow-up. Passed audits are available in Listing history."
-    if tab not in {"template", "failure_template", "outcome", "admin", "manage", "report", "brokerages", "users", "activity", "recovery", "calendar", "eligibility"}:
+    if tab not in {"template", "failure_template", "outcome", "delete_listing", "admin", "manage", "report", "brokerages", "users", "activity", "recovery", "calendar", "eligibility"}:
         if not rows:
             rows = f'<tr><td colspan="{(13 if allowed("audits.assign") or allowed("audits.refresh") else 12) if tab == "audits" else 6 if tab == "runs" else 7}" class="empty">No records match these filters.</td></tr>'
         bulk = ""
