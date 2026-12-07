@@ -11,16 +11,16 @@ For a new environment, run from the repository root:
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.lock
+python -m pip install -r requirements.txt
 cp .env.example .env
 python main.py serve
 ```
 
 Windows activation is `.venv\Scripts\Activate.ps1`. Development uses disposable synthetic storage, a demo administrator, and no live integrations. Edits disappear on restart.
 
-`requirements.txt` defines permitted dependency ranges; `requirements.lock` pins runtime and transitive dependencies used by CI and Docker. Dependency changes should update both as appropriate, review the resulting pins, and verify with the lock file.
+`requirements.in` defines permitted dependency ranges; `requirements.txt` pins runtime and transitive dependencies used by CI and Docker. Dependency changes should update both as appropriate, review the resulting pins, and verify with the lock file.
 
-Dependabot groups Python version updates into one weekly PR and security updates into a separate group. GitHub Actions updates follow the same grouping, separately from Python. Both Python dependency files must remain consistent; a range-only update does not change the installed runtime.
+Dependabot groups Python version updates into one weekly PR and security updates into a separate group. GitHub Actions updates follow the same grouping, separately from Python. The standard pip-tools layout lets Dependabot find and update both the manifest and the installed pins. CI verifies that every direct dependency has a matching pin. After CI passes, a separate workflow squash-merges eligible same-repository Dependabot PRs if the tested commit is still the PR head and the tested base is still main. It accepts dependency-file changes, Python base image version changes, and action version changes in CI or release workflows. Other changes go through manual review.
 
 ## Commands
 

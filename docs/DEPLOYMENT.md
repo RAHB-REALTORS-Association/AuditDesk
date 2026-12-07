@@ -58,7 +58,7 @@ Use the existing `.venv` when present. For a new environment:
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.lock
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 docker build -t auditdesk:local .
 python scripts/container_smoke.py auditdesk:local

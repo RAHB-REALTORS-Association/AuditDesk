@@ -55,7 +55,7 @@ Run from the repository root. Reuse an existing virtual environment when availab
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r requirements.lock
+python -m pip install -r requirements.txt
 cp .env.example .env
 python main.py serve
 ```

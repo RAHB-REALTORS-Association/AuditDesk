@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Dependabot auto-merge
+
+- Validate the runtime lockfile against its manifest in CI and auto-merge eligible Dependabot updates after the current PR commit passes CI. Use the pip-tools filenames Dependabot recognizes.
+
 ## Unreleased — audit cancellation
 
 - Audit managers and IT administrators can confirm the MLS number to cancel an audit from the Audit queue. Listing history retains the listing, original result, and delivery history. Cancellation stops unsent notices and requests.
