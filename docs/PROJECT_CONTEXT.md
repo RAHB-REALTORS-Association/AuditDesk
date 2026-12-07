@@ -56,7 +56,7 @@ Archived from the initial contributor handoff on October 1, 2026. Commit IDs, de
 - Runtime starts exactly one worker/instance. Use stop/start deployment rather than overlapping instances on this SQLite volume.
 - New installations start with EMAIL_ENABLED=false and SCHEDULER_ENABLED=false. Live integration testing requires explicit user authorization; the current staging test authorization is recorded above.
 - Cloudflare mode persists an automatically generated session signing key in `/app/data/session.key` unless APP_SECRET_KEY is explicitly provided.
-- Use `.venv/bin/python -m pip install -r requirements.lock` for reproducible dependencies.
+- Use `.venv/bin/python -m pip install -r requirements.txt` for reproducible dependencies.
 - See `docs/DEPLOYMENT.md`, `docs/USER_GUIDE.md`, and `CHANGELOG.md` for operations and scope.
 
 ### Development and PR previews

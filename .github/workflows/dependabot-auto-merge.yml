@@ -1,0 +1,79 @@
+name: Merge verified Dependabot updates
+on:
+  workflow_run:
+    workflows: [Verify AuditDesk]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      # This workflow runs from main and only reads GitHub metadata.
+      - name: Squash merge the exact commit that passed CI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=$(jq -c '.workflow_run' "$GITHUB_EVENT_PATH")
+          number=$(jq -r '.pull_requests | if length == 1 then .[0].number else empty end' <<< "$run")
+          if [[ -z "$number" ]]; then
+            echo "CI is not associated with exactly one pull request."
+            exit 0
+          fi
+          sha=$(jq -r '.head_sha' <<< "$run")
+          tested_base=$(jq -r '.pull_requests[0].base.sha' <<< "$run")
+          pr=$(gh api "repos/$GH_REPO/pulls/$number")
+          if ! jq -e --arg repo "$GH_REPO" --arg sha "$sha" '
+            .user.login == "dependabot[bot]" and .state == "open" and (.draft | not)
+            and .base.ref == "main" and .head.repo.full_name == $repo and .head.sha == $sha
+          ' <<< "$pr" >/dev/null; then
+            echo "The pull request is ineligible or its head moved."
+            exit 0
+          fi
+          current_base=$(gh api "repos/$GH_REPO/branches/main" --jq '.commit.sha')
+          if [[ "$tested_base" != "$current_base" ]]; then
+            echo "Main moved. Wait for CI on the updated base."
+            exit 0
+          fi
+
+          run_id=$(jq -r '.id' <<< "$run")
+          attempt=$(jq -r '.run_attempt' <<< "$run")
+          gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs" |
+            jq -e '[.jobs[] | select(.conclusion == "success") | .name] |
+              index("tests") != null and index("dependencies") != null' >/dev/null
+
+          files=$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$number/files")
+          if ! jq -e '
+            def version_only($pattern; $version):
+              (.patch // "" | split("\n") | map(select(test("^[+-]")))) as $lines
+              | ($lines | length) > 0 and all($lines[]; test($pattern))
+                and ([$lines[] | select(startswith("-")) | .[1:] | sub($version; "")] | sort)
+                 == ([$lines[] | select(startswith("+")) | .[1:] | sub($version; "")] | sort);
+            flatten | length > 0 and all(.[];
+              .status == "modified" and (
+                (.filename | IN("requirements.in", "requirements.txt"))
+                or (.filename == "Dockerfile" and
+                    version_only("^[+-]FROM python:[0-9][A-Za-z0-9.-]*(@sha256:[a-f0-9]{64})?$"; ":[^ ]+$"))
+                or ((.filename | IN(".github/workflows/ci.yml", ".github/workflows/release.yml")) and
+                    version_only("^[+-] +(- )?uses: (actions/(checkout|setup-python)|docker/(setup-buildx|login|build-push)-action)@[A-Za-z0-9._/-]+$"; "@[^ ]+$"))
+              )
+            )
+          ' <<< "$files" >/dev/null; then
+            echo "The pull request includes changes outside supported dependency updates."
+            exit 0
+          fi
+
+          gh pr merge "$number" --squash --match-head-commit "$sha"
