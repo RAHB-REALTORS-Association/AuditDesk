@@ -77,7 +77,9 @@ Hiding columns changes the screen only. Sorting, bulk selection, branch expansio
 
 ## Manager controls
 
-Selection settings affect new listings on future runs; they never reselect already processed listings. Brokerage/broker cooldowns may reduce the count below the lottery target.
+Selection settings apply to newly processed listings. Office and broker cooldowns and the brokerage cap can reduce the count below the draw target.
+
+Offices with the same MLS brokerage name share a fixed 30-day cap of 5% of eligible new listings, rounded down, with at least one selection allowed. A brokerage can have one selection from its first listing and a second at 40 listings. AuditDesk ignores capitalization and extra spaces in brokerage names, as it does in brokerage reports. Listings without a brokerage name use the MLS office ID when available. The cap counts listings first processed during the window, including the current batch, and retained audits selected during that window, including cancelled audits. It applies independently of the managed daily selection percentage.
 
 Email editors provide preview and Save. Save applies to future requests and retries. Preview never sends. Failed-notice wording is managed separately. Invalid input remains in the editor for correction.
 

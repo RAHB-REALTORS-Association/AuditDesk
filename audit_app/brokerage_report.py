@@ -4,6 +4,7 @@ import calendar
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from .brokerage import brokerage_key
 from .database import connect
 
 
@@ -42,7 +43,7 @@ def brokerage_statistics(config, period="3m", today=None):
                 continue
             office_id = (record["brokerage_id"] or "").strip()
             name = " ".join((record["brokerage_name"] or "").split())
-            key = ("name", name.casefold()) if name else ("office", office_id)
+            key = brokerage_key(office_id, name)
             group = groups.setdefault(key, {"name": name or (f"Office {office_id}" if office_id else "Unknown brokerage"),
                                             "branches": {}, "listings": 0, "audited": 0,
                                             "passed": 0, "failed": 0})

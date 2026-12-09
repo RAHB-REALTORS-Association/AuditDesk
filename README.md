@@ -29,7 +29,7 @@ flowchart LR
     App -->|Requests and failure notices| SendGrid[SendGrid]
 ```
 
-The daily job draws a selection target from new listings, applies cooldowns, and balances eligible brokerages using square-root listing-volume weights. Each brokerage and broker can be selected at most once per run. Audits are saved before delivery, and repeated intake does not create duplicate requests. Cooldowns can reduce the count below the target.
+The daily job draws a selection target from new listings and weights eligible offices by the square root of their listing volume. Each office and broker can be selected at most once per run. A brokerage shares a rolling 30-day cap across its offices. The cap allows 5% of new listings, rounded down, with a minimum allowance of one selection. Audits are saved before delivery, and repeated intake does not create duplicate requests. The cap and cooldowns can reduce the count below the target.
 
 ## Roles
 

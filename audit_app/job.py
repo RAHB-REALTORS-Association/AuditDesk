@@ -10,6 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .board_scope import is_eligible_listing
+from .brokerage import brokerage_key, remaining_audit_slots
 from .eligibility import EligibilityRules, eligibility_reason, read_rules
 from .bridge import ResoClient, ResoError
 from .database import connect, init_db
@@ -34,18 +35,27 @@ def job_lock(path):
         yield
 
 
-def choose_fairly(candidates, history, config, rng=random, rate=None, office_cooldown_days=None, rules=EligibilityRules()):
-    """Binomial rate target, then weighted brokerage lottery with cooldowns."""
+def choose_fairly(candidates, history, config, rng=random, rate=None, office_cooldown_days=None,
+                  rules=EligibilityRules(), brokerage_slots=None):
+    """Draw a binomial target and select listings by office with cooldowns and a brokerage cap."""
     candidates = [row for row in candidates if is_eligible_listing(row, rules, require_class=True)]
     rate = config.rate if rate is None else rate
     office_cooldown_days = config.brokerage_cooldown_days if office_cooldown_days is None else office_cooldown_days
     target = sum(rng.random() < rate for _ in candidates)
     recent_offices = {r["brokerage_id"] for r in history if r["brokerage_id"] and r["office_recent"]}
     recent_brokers = {r["broker_id"] for r in history if r["broker_id"] and r["broker_recent"]}
+    slots = brokerage_slots.copy() if brokerage_slots is not None else None
+
+    def listing_brokerage(listing):
+        return brokerage_key(listing["brokerage_id"], listing.get("brokerage_name"))
+
+    def has_slot(listing):
+        return slots is None or slots.get(listing_brokerage(listing), 0) > 0
+
     groups = {}
     for listing in candidates:
         office = listing["brokerage_id"] or "unknown:" + listing["bridge_listing_id"]
-        if listing["brokerage_id"] in recent_offices or listing["broker_id"] in recent_brokers:
+        if listing["brokerage_id"] in recent_offices or listing["broker_id"] in recent_brokers or not has_slot(listing):
             continue
         groups.setdefault(office, []).append(listing)
     selected = []
@@ -63,9 +73,16 @@ def choose_fairly(candidates, history, config, rng=random, rate=None, office_coo
             "brokerage_cooldown_days": office_cooldown_days,
             "broker_cooldown_days": config.broker_cooldown_days,
         }))
-        if listing["broker_id"]:
-            groups = {key: [item for item in rows if item["broker_id"] != listing["broker_id"]] for key, rows in groups.items()}
-            groups = {key: rows for key, rows in groups.items() if rows}
+        if slots is not None:
+            slots[listing_brokerage(listing)] -= 1
+        broker_id = listing["broker_id"]
+        if broker_id or not has_slot(listing):
+            for office, rows in list(groups.items()):
+                remaining = [item for item in rows if (not broker_id or item["broker_id"] != broker_id) and has_slot(item)]
+                if remaining:
+                    groups[office] = remaining
+                else:
+                    del groups[office]
     return selected
 
 
@@ -269,7 +286,8 @@ def run_job(config, client=None, rng=random, now=None, sender=None, only_if_need
                 rate = float(selection_percent(config, db) / 100)
                 office_cooldown_days = brokerage_cooldown_days(config, db)
                 selected = choose_fairly(fresh, _recent_history(db, config, now, office_cooldown_days),
-                                         config, rng, rate=rate, office_cooldown_days=office_cooldown_days, rules=rules)
+                                         config, rng, rate=rate, office_cooldown_days=office_cooldown_days, rules=rules,
+                                         brokerage_slots=remaining_audit_slots(db, now))
                 audit_ids = []
                 routing_failures = 0
                 for listing, metadata in selected:

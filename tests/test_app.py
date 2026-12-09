@@ -148,6 +148,37 @@ class AuditTests(unittest.TestCase):
         self.assertGreater(draws, 25)
         self.assertLess(draws, 75)
 
+    def test_rolling_cap_shares_one_slot_across_offices_until_forty_listings(self):
+        config = replace(self.config, email_enabled=False)
+        batch = [listing(i, f"office-{i % 2}", f"broker-{i}") for i in range(27)]
+        for row in batch[1::2]:
+            row["brokerage_name"] = " example   REALTY "
+        self.assertEqual(run_job(config, FakeClient(batch), random.Random(4), NOW)["selected"], 1)
+
+        # Cancelling a saved selection still consumes its rolling allowance.
+        with connect(config.database_path) as db:
+            db.execute("UPDATE audits SET cancelled_at=?", (NOW.isoformat(),))
+            db.commit()
+        more = [listing(i, "third-office", f"broker-{i}") for i in range(27, 39)]
+        more.append({**listing("other", "unrelated-office", "unrelated-broker"), "brokerage_name": "Other Realty"})
+        self.assertEqual(run_job(config, FakeClient(more), random.Random(5), NOW + timedelta(days=1))["selected"], 1)
+        with connect(config.database_path) as db:
+            latest = db.execute("SELECT brokerage_name FROM audits ORDER BY id DESC LIMIT 1").fetchone()
+            self.assertEqual(latest["brokerage_name"], "Other Realty")
+
+        fortieth = listing(39, "fourth-office", "new-broker")
+        self.assertEqual(run_job(config, FakeClient([fortieth]), random.Random(6),
+                                 NOW + timedelta(days=2))["selected"], 1)
+
+    def test_rolling_cap_frees_a_slot_at_thirty_days(self):
+        config = replace(self.config, email_enabled=False)
+        self.assertEqual(run_job(config, FakeClient([listing("first")]), now=NOW)["selected"], 1)
+        just_before = NOW + timedelta(days=30, seconds=-1)
+        second = listing("second", "other-office", "other-broker")
+        self.assertEqual(run_job(config, FakeClient([second]), now=just_before)["selected"], 0)
+        third = listing("third", "third-office", "third-broker")
+        self.assertEqual(run_job(config, FakeClient([third]), now=NOW + timedelta(days=30))["selected"], 1)
+
     def test_failed_email_retries_without_second_audit(self):
         with patch("audit_app.job.send_email", side_effect=__import__("audit_app.emailer", fromlist=["EmailError"]).EmailError("SendGrid returned HTTP 503")):
             run_job(self.config, FakeClient([listing("1")]), random.Random(1), NOW)

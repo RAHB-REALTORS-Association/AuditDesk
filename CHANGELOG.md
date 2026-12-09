@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — rolling brokerage audit cap
+
+- Share a rolling 30-day selection allowance across offices with the same MLS brokerage name. Allow one selection at low volume and a second at 40 eligible listings.
+
 ## Unreleased — Dependabot auto-merge
 
 - Validate the runtime lockfile against its manifest in CI and auto-merge eligible Dependabot updates after the current PR commit passes CI. Use the pip-tools filenames Dependabot recognizes.

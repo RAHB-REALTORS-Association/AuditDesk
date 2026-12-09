@@ -55,7 +55,8 @@ def admin_view(config, value=None, error=""):
         <form method="post" action="/manage/selection" class="workflow-settings-form selection-settings-form">
         <input type="hidden" name="token" value="{retry_token(config, 'selection')}">
         <label for="rate-percent">Selection percentage (%)<input id="rate-percent" name="rate_percent" type="number" min="0" max="100" step="0.01" inputmode="decimal" required value="{html.escape(shown, quote=True)}"></label>
-        <p class="form-help">0% pauses selection; 100% targets every eligible new listing. Cooldowns can reduce the final count.</p>
+        <p class="form-help">0% pauses selection. At 100%, the draw targets every eligible new listing. Cooldowns and the brokerage cap can reduce the final count.</p>
+        <p class="form-help">Offices with the same MLS brokerage name share a rolling 30-day allowance of 5% of new listings, rounded down, with one selection allowed at low volumes.</p>
         <label for="cooldown-days">Office cooldown (days)<input id="cooldown-days" name="cooldown_days" type="number" min="0" max="365" step="1" required value="{cooldown}"></label>
         <p class="form-help">Wait before auditing another listing from the same brokerage office.</p>
         <label for="broker-cooldown">Individual broker cooldown (days)<input id="broker-cooldown" name="broker_cooldown_days" type="number" min="0" max="365" step="1" required value="{config.broker_cooldown_days}"></label>
