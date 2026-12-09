@@ -12,6 +12,7 @@ from audit_app.job import run_job
 from audit_app.settings import (brokerage_cooldown_days, display_percent, save_brokerage_cooldown_days,
                                 save_selection_percent, selection_percent, save_workflow_settings, workflow_config)
 from audit_app.web import render
+from test_app import FakeClient
 
 
 NOW = datetime(2026, 9, 24, 13, tzinfo=timezone.utc)
@@ -27,7 +28,7 @@ class OneListing:
             "originating_system_name": "Cornerstone", "agent_mls_id": "DEMO-MEMBER", "agent_membership_class": "MEMBER", "listing_id": self.number, "mls_number": self.number, "status": "Active",
             "entry_timestamp": (NOW - timedelta(hours=1)).isoformat(), "address": "1 Example Street",
             "agent_name": "Example Agent", "agent_email": "agent@example.invalid",
-            "brokerage_id": self.office_id, "brokerage_name": "Example Realty",
+            "brokerage_id": self.office_id, "brokerage_name": f"Example Realty {self.office_id}",
             "brokerage_email": "office@example.invalid", "broker_id": "broker-" + self.number,
             "broker_name": "Example Broker", "broker_email": "broker@example.invalid",
         }
@@ -68,6 +69,10 @@ class SelectionSettingsTests(unittest.TestCase):
 
     def test_saved_brokerage_cooldown_controls_future_runs_and_survives_restart(self):
         self.assertEqual(brokerage_cooldown_days(self.config), 14)
+        history = [next(OneListing(f"history-{i}", "same-office").active_new_listings(None, None))
+                   for i in range(38)]
+        save_selection_percent(self.config, "0")
+        run_job(self.config, FakeClient(history), now=NOW - timedelta(minutes=1))
         save_selection_percent(self.config, "100")
         self.assertEqual(run_job(self.config, OneListing("A", "same-office"), now=NOW)["selected"], 1)
         save_brokerage_cooldown_days(self.config, "2")

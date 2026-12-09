@@ -35,6 +35,7 @@ Views format data and construct HTML. Routes authorize and validate HTTP input b
 | `security.py` | Signed Cloudflare Access assertions, application identities/roles/capabilities, CSRF, bootstrap access |
 | `bridge.py` (`ResoClient`) | RESO Web API/OData metadata and listing/contact reads, field mapping, bounded transient retries |
 | `job.py` | Active intake window, fair selection/cooldowns, duplicate prevention, request delivery and retries |
+| `brokerage.py` | Brokerage grouping and rolling selection cap |
 | `refresh.py` | Explicit bulk refresh of unsent audit listing/contact snapshots and recipients; bounded batches, job lock and conflict checks; no selection or delivery |
 | `office_calendar.py`, `responses.py` | Managed weekly hours/holiday dates, send/deadline availability, independently recorded response receipt |
 | `emailer.py` | Recipient validation, test redirection, SendGrid request/notice transport |
@@ -67,7 +68,7 @@ Schema 14 adds a nullable `audits.cancelled_at` timestamp. Audit cancellation re
 
 1. Intake queries Active listings from the rolling window, extended to cover the last successful intake boundary after downtime.
 2. Unique source identifiers exclude previously processed listings. New records enter a binomial selection target using the managed percentage.
-3. Brokerage/broker cooldowns remove ineligible candidates. Square-root volume weighting balances remaining brokerages; each broker/brokerage can be selected once per run.
+3. Office and broker cooldowns and the brokerage cap remove ineligible candidates. The draw weights eligible offices by the square root of their listing volume and selects each office and broker at most once per run. The intake transaction counts the rolling 30-day cap after saving the current batch and consumes slots as it selects audits.
 4. An audit and its recipient routing are committed before SendGrid is called. Missing/invalid contacts leave a visible failure.
 5. Each send attempt is recorded. Accepted sends become `email_sent`; explicit errors become `email_failed`; a lost response can become `email_unknown`.
 6. Accepted requests store a UTC deadline computed from the send-time office calendar and request-policy snapshot. Default policy remains 24 elapsed hours after acceptance. Staff record response receipt independently; neither calendar edits nor receipt corrections reset deadlines. An accepted original request can receive one result. Passed results send no notice; failed results retain issues and a separate notice delivery history.

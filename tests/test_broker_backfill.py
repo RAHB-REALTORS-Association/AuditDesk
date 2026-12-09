@@ -21,7 +21,8 @@ class BrokerBackfillTests(unittest.TestCase):
         init_db(self.config.database_path)
 
     def test_repairs_only_eligible_unsent_missing_contacts_and_does_not_send(self):
-        rows = [listing(str(i), 'office-'+str(i), 'broker-'+str(i)) for i in range(1,6)]
+        rows = [{**listing(str(i), f'office-{i}', f'broker-{i}'), 'brokerage_name': f'Example Realty {i}'}
+                for i in range(1, 6)]
         run_job(self.config, FakeClient(rows), random.Random(1), NOW)
         with connect(self.config.database_path) as db:
             db.execute('UPDATE listings SET broker_email=NULL')

@@ -76,7 +76,7 @@ To configure another MLS service, supply its HTTPS OData service root, provision
 | `BROKERAGE_COOLDOWN_DAYS` | `14` | Starting office cooldown; saved Manage setting of 0–365 whole days takes precedence |
 | `BROKER_COOLDOWN_DAYS` | `14` | Starting broker cooldown; saved Manage value of 0–365 days takes precedence |
 
-Managed selection percentage, office/broker cooldown, and listing window changes affect future new listings only. They do not reselect earlier records or reopen a test window. A 100% target does not bypass cooldowns or per-run broker/brokerage limits. A zero-day office cooldown removes the between-run wait; it does not remove the one-selection-per-office-per-run limit or the separate broker cooldown.
+Managed selection percentage, office and broker cooldowns, and listing window changes affect future new listings only. The rolling brokerage cap stays at 5% with a one-selection minimum at every daily target. A zero-day office cooldown removes the between-run wait. The brokerage cap, one-selection-per-office-per-run limit, and separate broker cooldown still apply.
 
 The **Manage → Selection** page groups these business controls; saved values persist in SQLite and apply to future runs without a restart. Environment values remain starting defaults for databases without saved settings. Changes do not rewrite historical records. Identity, credentials, sender verification, timezone, test recipient/cutoff, and live email/scheduler switches remain deployment configuration.
 
