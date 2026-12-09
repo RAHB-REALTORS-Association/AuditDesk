@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 
 from audit_app.application import create_app
 from audit_app.bridge import BridgeClient, BridgeError
+from audit_app.brokerage_report import brokerage_statistics
 from audit_app.config import load_config, validate_web_config
 from audit_app.database import connect
 from audit_app.emailer import EmailError, _post_message, send_email, send_failure_email
@@ -69,13 +70,30 @@ class DevelopmentTests(unittest.TestCase):
         self.assertFalse(a.email_enabled)
         self.assertFalse(a.scheduler_enabled)
         with connect(a.database_path) as db:
-            self.assertEqual(db.execute('SELECT count(*) FROM audits').fetchone()[0], 4)
+            self.assertEqual(db.execute('SELECT count(*) FROM audits').fetchone()[0], 10)
             self.assertTrue(all(row[0].startswith('DEMO-') for row in db.execute('SELECT mls_number FROM listings')))
             db.execute("UPDATE app_users SET display_name='Changed locally'")
             db.commit()
         with connect(b.database_path) as db:
             self.assertEqual(db.execute("SELECT display_name FROM app_users WHERE role='reviewer'").fetchone()[0], 'Demo Reviewer')
         self.assertEqual(self.live.read_bytes(), self.original)
+
+    def test_preview_caps_the_next_selection_for_the_synthetic_two_office_brokerage(self):
+        app = self.app()
+        config = app.extensions['auditdesk_config']
+        report = brokerage_statistics(config)
+        group = next(row for row in report['rows'] if row['name'] == 'Demo Cap Realty')
+        self.assertEqual((group['listings'], group['audited'], group['branch_count']), (27, 6, 2))
+        self.assertEqual([branch['audited'] for branch in group['branches']], [4, 2])
+        with connect(config.database_path) as db:
+            candidate = db.execute("""
+                SELECT l.processing_status, a.id FROM listings l
+                LEFT JOIN audits a ON a.listing_id = l.id
+                WHERE l.mls_number = 'DEMO-CAP-27'
+                """).fetchone()
+            self.assertEqual(tuple(candidate), ('processed_not_selected', None))
+            run = db.execute("SELECT new_count, selected_count FROM runs ORDER BY id DESC LIMIT 1").fetchone()
+            self.assertEqual(tuple(run), (1, 0))
 
     def test_open_ui_still_protects_forms_and_records_synthetic_identity(self):
         app = self.app()
