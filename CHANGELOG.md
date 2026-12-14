@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — audit cancellation error handling
+
+- Show fixed messages for audit cancellation rejections and keep unexpected error details out of the response.
+
 ## Unreleased — rolling brokerage audit cap
 
 - Share a rolling 30-day selection allowance across offices with the same MLS brokerage name. Allow one selection at low volume and a second at 40 eligible listings.
