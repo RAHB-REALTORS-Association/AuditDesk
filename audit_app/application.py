@@ -25,7 +25,7 @@ from .brokerage_report import PERIODS, brokerage_statistics
 from .config import development_config, load_config, validate_web_config
 from .database import SCHEMA_VERSION, connect, init_db
 from .job import deliver_audit
-from .audit_cancellation import cancel_audit
+from .audit_cancellation import CancellationRejection, cancel_audit
 from .refresh import refresh_audits
 from .eligibility import rules_from_form, save_rules
 from .office_calendar import save_calendar
@@ -287,12 +287,17 @@ def create_app(config=None, verifier=None):
         if request.method == 'GET':
             return web.render(config, 'cancel_audit', audit_id=audit_id)
         try:
-            number = cancel_audit(config, audit_id, request.form.get('mls_number', ''))
-        except LookupError as error:
-            abort(404, str(error))
+            result = cancel_audit(config, audit_id, request.form.get('mls_number', ''))
         except ValueError as error:
-            return web.render(config, 'cancel_audit', audit_id=audit_id, error=str(error)), 400
-        return done('audits', f'Audit for MLS {number} was cancelled. It remains in Listing history.')
+            raise RuntimeError('Audit cancellation failed.') from error
+        match result:
+            case CancellationRejection.AUDIT_UNAVAILABLE:
+                abort(404, 'Open audit not found.')
+            case CancellationRejection.CONFIRMATION_REQUIRED:
+                abort(400, 'Enter the listing’s exact MLS number to confirm cancellation. Use Back to retry.')
+            case CancellationRejection.DELIVERY_IN_PROGRESS:
+                abort(400, 'An email is being sent for this audit. Wait for delivery to finish and try again.')
+        return done('audits', f'Audit for MLS {result} was cancelled. It remains in Listing history.')
 
     @app.post('/assignment/<int:item_id>/self')
     @require('audits.assign_self')

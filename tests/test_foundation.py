@@ -127,14 +127,22 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(self.post(path, form, role='reviewer').status_code, 403)
         self.assertIn('Type the MLS number to confirm', self.get(path, role='manager').text)
         for incorrect in ({}, {'mls_number': '2'}):
-            self.assertEqual(self.post(path, incorrect, role='manager', page=path).status_code, 400)
+            response = self.post(path, incorrect, role='manager', page=path)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('Enter the listing’s exact MLS number to confirm cancellation.', response.text)
+        with patch('audit_app.application.cancel_audit', side_effect=ValueError('private database detail')):
+            response = self.post(path, form, role='manager', page=path)
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn('private database detail', response.text)
         self.assertEqual(self.post(path, {**form, 'revision': '999999'}, role='manager', page=path).status_code, 409)
         with connect(self.config.database_path) as db:
             db.execute("""INSERT INTO email_attempts(audit_id,attempted_at,status,actual_recipients)
                 VALUES(3,?,'email_failed','[]')""", (NOW.isoformat(),))
             db.execute("UPDATE audits SET email_status='email_sending' WHERE id=3")
             db.commit()
-        self.assertEqual(self.post(path, form, role='manager', page=path).status_code, 400)
+        response = self.post(path, form, role='manager', page=path)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Wait for delivery to finish and try again.', response.text)
         with connect(self.config.database_path) as db:
             db.execute("UPDATE audits SET email_status='email_pending' WHERE id=3")
             db.commit()
