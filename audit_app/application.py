@@ -294,11 +294,9 @@ def create_app(config=None, verifier=None):
             case CancellationRejection.AUDIT_UNAVAILABLE:
                 abort(404, 'Open audit not found.')
             case CancellationRejection.CONFIRMATION_REQUIRED:
-                return web.render(config, 'cancel_audit', audit_id=audit_id,
-                                  error='Enter the listing’s exact MLS number to confirm cancellation.'), 400
+                abort(400, 'Enter the listing’s exact MLS number to confirm cancellation. Use Back to retry.')
             case CancellationRejection.DELIVERY_IN_PROGRESS:
-                return web.render(config, 'cancel_audit', audit_id=audit_id,
-                                  error='An email is being sent for this audit. Wait for delivery to finish and try again.'), 400
+                abort(400, 'An email is being sent for this audit. Wait for delivery to finish and try again.')
         return done('audits', f'Audit for MLS {result} was cancelled. It remains in Listing history.')
 
     @app.post('/assignment/<int:item_id>/self')
