@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — keyboard navigation
+
+- Move keyboard focus to the main content when a user activates the workspace skip link.
+- Correct the deployment guide's current schema version to 14.
+
 ## Unreleased — audit cancellation error handling
 
 - Show fixed messages for audit cancellation rejections and keep unexpected error details out of the response.
