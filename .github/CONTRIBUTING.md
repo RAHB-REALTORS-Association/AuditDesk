@@ -1,6 +1,6 @@
 # Contributing to AuditDesk
 
-Preserve the RESO Web API intake, fair selection, cooldowns, delivery protections, assignments, results, and reporting workflow. The [architecture guide](docs/ARCHITECTURE.md) maps these responsibilities.
+Preserve the RESO Web API intake, fair selection, cooldowns, delivery protections, assignments, results, and reporting workflow. The [architecture guide](../docs/ARCHITECTURE.md) maps these responsibilities.
 
 ## Local setup
 
@@ -60,8 +60,13 @@ The smoke script creates and removes its own containers and temporary volume. It
 
 Branch from the latest `origin/main`. `origin` is [Cornerstone's AuditDesk fork](https://github.com/RAHB-REALTORS-Association/AuditDesk); `upstream` is the original author's repository. Open organization development PRs against the fork's `main`.
 
-Describe the resulting behavior, why it changed, and checks performed. Include configuration, schema, or deployment impact when applicable. Update the relevant guide and [changelog](CHANGELOG.md) alongside code. CI runs regression tests, container checks, and dependency auditing. `v*` tags trigger image releases.
+Describe the resulting behavior, why it changed, and checks performed. Include configuration, schema, or deployment impact when applicable. Update the relevant guide and [changelog](../CHANGELOG.md) alongside code. CI runs regression tests, container checks, and dependency auditing. `v*` tags trigger image releases.
 
 Never commit `.env`, credentials, tokens, real listing/contact exports, databases, backups, session keys, or generated reports. Keep live integration tests separate from routine verification. Preserve `/app/data` during deployment work and keep one service instance per database.
 
-Report vulnerabilities through [SECURITY.md](SECURITY.md). Contributions are licensed under the project's [MIT License](LICENSE).
+Report vulnerabilities through [SECURITY.md](SECURITY.md). Contributions are licensed under the project's [MIT License](../LICENSE).
+
+
+## Community
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Open focused pull requests against `main`, describe the resulting behavior, and include verification and deployment notes.

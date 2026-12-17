@@ -1,6 +1,6 @@
 # AuditDesk deployment
 
-See [Configuration](CONFIGURATION.md) for environment variables, [Architecture](ARCHITECTURE.md) for module boundaries, and [Contributing](../CONTRIBUTING.md) for local development. Gunicorn reads runtime environment variables directly; the CLI also loads `.env` from the working directory.
+See [Configuration](CONFIGURATION.md) for environment variables, [Architecture](ARCHITECTURE.md) for module boundaries, and [Contributing](../.github/CONTRIBUTING.md) for local development. Gunicorn reads runtime environment variables directly; the CLI also loads `.env` from the working directory.
 
 ## Architecture and identity boundary
 
