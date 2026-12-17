@@ -62,9 +62,9 @@ python main.py serve
 
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765). On Windows, activate with `.venv\Scripts\Activate.ps1`, or use Docker.
 
-Development opens as a demo administrator with four synthetic audits. It ignores integration credentials and live storage settings, blocks real intake and mail, and resets its temporary database on every startup. Developer verification commands and isolated workflow fixtures are documented in [Contributing](CONTRIBUTING.md).
+Development opens as a demo administrator with four synthetic audits. It ignores integration credentials and live storage settings, blocks real intake and mail, and resets its temporary database on every startup. Developer verification commands and isolated workflow fixtures are documented in [Contributing](.github/CONTRIBUTING.md).
 
-`python -m audit_app` provides the same commands as `python main.py`. See [Contributing](CONTRIBUTING.md) for verification and the command reference.
+`python -m audit_app` provides the same commands as `python main.py`. See [Contributing](.github/CONTRIBUTING.md) for verification and the command reference.
 
 ## Environments and configuration
 
@@ -130,8 +130,9 @@ SendGrid acceptance does not confirm inbox delivery. Unknown delivery is never a
 - [Deployment, backup, and recovery](docs/DEPLOYMENT.md)
 - [Configuration reference](docs/CONFIGURATION.md)
 - [Architecture and module boundaries](docs/ARCHITECTURE.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security reporting](SECURITY.md)
+- [Contributing](.github/CONTRIBUTING.md)
+- [Security reporting](.github/SECURITY.md)
+- [Code of conduct](.github/CODE_OF_CONDUCT.md)
 - [Changelog](CHANGELOG.md)
 
 AuditDesk builds on [Eric Meek's Audit-App](https://github.com/ericmeek7/Audit-App). Its repository documentation follows conventions used by [Cornerstone Signatures](https://github.com/RAHB-REALTORS-Association/cornerstone-signatures).

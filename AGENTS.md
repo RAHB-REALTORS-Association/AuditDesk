@@ -4,7 +4,7 @@
 
 - Preserve RESO Web API intake, fair selection and cooldowns, SendGrid delivery protections, assignments, results, and reports.
 - Apply relevant guidance from the Cornerstone App Blueprint skill without adding unrelated features or replacing the existing deployment model.
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before structural changes. Update the relevant guide and changelog alongside code.
+- Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before structural changes. Update the relevant guide and changelog alongside code.
 - This project uses the [MIT License](LICENSE).
 
 ## Repository
