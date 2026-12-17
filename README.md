@@ -132,6 +132,7 @@ SendGrid acceptance does not confirm inbox delivery. Unknown delivery is never a
 - [Architecture and module boundaries](docs/ARCHITECTURE.md)
 - [Contributing](.github/CONTRIBUTING.md)
 - [Security reporting](.github/SECURITY.md)
+- [Code of conduct](.github/CODE_OF_CONDUCT.md)
 - [Changelog](CHANGELOG.md)
 
 AuditDesk builds on [Eric Meek's Audit-App](https://github.com/ericmeek7/Audit-App). Its repository documentation follows conventions used by [Cornerstone Signatures](https://github.com/RAHB-REALTORS-Association/cornerstone-signatures).
@@ -139,8 +140,3 @@ AuditDesk builds on [Eric Meek's Audit-App](https://github.com/ericmeek7/Audit-A
 ## License
 
 AuditDesk is available under the [MIT License](LICENSE).
-
-
-## Contributing and security
-
-See the [contribution guide](.github/CONTRIBUTING.md), [code of conduct](.github/CODE_OF_CONDUCT.md), and [security policy](.github/SECURITY.md). Use issues for bugs and feature requests; report vulnerabilities privately.
