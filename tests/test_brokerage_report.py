@@ -2,7 +2,9 @@ import tempfile
 import unittest
 from dataclasses import replace
 from datetime import date
+from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 
 from audit_app.brokerage_pdf import build_brokerage_pdf
 from audit_app.brokerage_report import brokerage_statistics
@@ -54,7 +56,12 @@ class BrokerageReportTests(unittest.TestCase):
                           for branch in main["branches"]},
                          {"office-one": ("1 First Street, Hamilton ON", 3, 3),
                           "office-two": ("2 Second Street, Toronto ON", 1, 0)})
-        page = render(self.config, "brokerages", period="3m")
+        # The rendered page derives its rolling period from the real current date, while the
+        # statistics above are anchored to this fixed date. Pin the view's clock to the same
+        # anchor so the test stays deterministic once real time passes the anchor's window.
+        with patch("audit_app.views.reports.brokerage_statistics",
+                   partial(brokerage_statistics, today=date(2026, 9, 28))):
+            page = render(self.config, "brokerages", period="3m")
         self.assertIn('data-sort-groups', page)
         self.assertIn('aria-expanded="false"', page)
         self.assertIn('2 Second Street, Toronto ON', page)
@@ -68,7 +75,9 @@ class BrokerageReportTests(unittest.TestCase):
         self.add_listing("A", "office-one", "2026-09-28T14:00:00+00:00", selected=True)
         report = brokerage_statistics(self.config, "3m", date(2026, 9, 28))
         self.assertIsNone(report["pass_rate"])
-        page = render(self.config, "brokerages", period="3m")
+        with patch("audit_app.views.reports.brokerage_statistics",
+                   partial(brokerage_statistics, today=date(2026, 9, 28))):
+            page = render(self.config, "brokerages", period="3m")
         self.assertIn("Pass rate", page)
         self.assertIn("Fail rate", page)
         self.assertIn('href="/reports/brokerages.pdf?period=3m"', page)
