@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — CI Pillow audit ignore
+
+- Ignore CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, Pillow 13.0.0, medium) in the CI pip-audit step. No upstream fix has been released, so the dependency check failed on every push and pull request. Remove the ignore once a patched Pillow release is available.
+
 ## Unreleased — audit cancellation error handling
 
 - Show fixed messages for audit cancellation rejections and keep unexpected error details out of the response.
